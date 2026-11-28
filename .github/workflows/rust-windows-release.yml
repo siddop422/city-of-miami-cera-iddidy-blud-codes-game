@@ -29,7 +29,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path release | Out-Null
-          Copy-Item target/x86_64-pc-windows-msvc/release/veyra-vice-rust.exe release/Veyra-Vice-Rust.exe
+          Copy-Item rust-port/target/x86_64-pc-windows-msvc/release/veyra-vice-rust.exe release/Veyra-Vice-Rust.exe
           Compress-Archive -Path release/Veyra-Vice-Rust.exe -DestinationPath release/Veyra-Vice-Rust-Portable.zip -Force
       - name: Upload artifact
         uses: actions/upload-artifact@v4

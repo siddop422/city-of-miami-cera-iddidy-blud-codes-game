@@ -2,7 +2,7 @@ use macroquad::prelude::*;
 use std::{fs, io::{ErrorKind,Read,Write}, net::{TcpListener,TcpStream,ToSocketAddrs}, sync::mpsc::{self,Receiver}, thread, time::Duration};
 
 const WORLD:f32=840.; const BLOCK:f32=70.; const PORT:u16=47822; const SAVE:&str="veyra_rust_save.dat";
-fn conf()->Conf{Conf{window_title:"Veyra Vice — Rust Edition".into(),window_width:1366,window_height:768,window_resizable:true,high_dpi:true,..Default::default()}}
+fn conf()->Conf{Conf{window_title:"Veyra Vice — Rust Edition".into(),window_width:1024,window_height:576,window_resizable:true,high_dpi:false,..Default::default()}}
 
 #[derive(Clone,Copy,PartialEq)] enum Screen{Title,Play,Pause,Phone,Map,Multi}
 #[derive(Clone,Copy,PartialEq)] enum CarKind{Sedan,Sports,Taxi,Police,Ambulance,Bus,Boat,Plane,Heli}
@@ -25,12 +25,12 @@ impl Net{
 }
 
 struct Game{
- screen:Screen,p:Player,buildings:Vec<Building>,trees:Vec<Tree>,cars:Vec<Car>,peds:Vec<Ped>,sprite:Texture2D,
+ screen:Screen,p:Player,buildings:Vec<Building>,trees:Vec<Tree>,cars:Vec<Car>,peds:Vec<Ped>,
  seed:u32,hour:f32,weather:u8,weather_t:f32,t:f32,fire:f32,reload:f32,mission:bool,stage:u8,notice:String,notice_t:f32,
  phone:i32,news:usize,radio:bool,net:Net,ip:String,edit_ip:bool,draw_dist:f32,invert:bool,fps:bool,minimap:bool,grab:bool,save_t:f32
 }
 impl Game{
- fn new(sprite:Texture2D)->Self{let mut g=Self{screen:Screen::Title,p:Player{p:vec3(420.,0.,420.),a:0.,pitch:0.,hp:100.,armor:35.,stamina:100.,cash:2500,bank:5000,ammo:12,reserve:96,weapon:1,car:None,stars:0,heat:0.,invuln:0.,mask:false,crouch:false,jump:0.},buildings:vec![],trees:vec![],cars:vec![],peds:vec![],sprite,seed:0xA17E2026,hour:16.5,weather:0,weather_t:160.,t:0.,fire:0.,reload:0.,mission:false,stage:0,notice:"Welcome to Veyra. The city is yours.".into(),notice_t:5.,phone:0,news:0,radio:false,net:Net::new(),ip:"192.168.1.2".into(),edit_ip:false,draw_dist:280.,invert:false,fps:false,minimap:true,grab:false,save_t:0.};g.make_world();g.load();g}
+ fn new()->Self{let mut g=Self{screen:Screen::Title,p:Player{p:vec3(420.,0.,420.),a:0.,pitch:0.,hp:100.,armor:35.,stamina:100.,cash:2500,bank:5000,ammo:12,reserve:96,weapon:1,car:None,stars:0,heat:0.,invuln:0.,mask:false,crouch:false,jump:0.},buildings:vec![],trees:vec![],cars:vec![],peds:vec![],seed:0xA17E2026,hour:16.5,weather:0,weather_t:160.,t:0.,fire:0.,reload:0.,mission:false,stage:0,notice:"Welcome to Veyra. The city is yours.".into(),notice_t:5.,phone:0,news:0,radio:false,net:Net::new(),ip:"192.168.1.2".into(),edit_ip:false,draw_dist:165.,invert:false,fps:false,minimap:true,grab:false,save_t:0.};g.make_world();g.load();g}
  fn rand(&mut self)->f32{self.seed=self.seed.wrapping_mul(1664525).wrapping_add(1013904223);self.seed as f64 as f32/u32::MAX as f32}
  fn r(&mut self,a:f32,b:f32)->f32{a+(b-a)*self.rand()}
  fn say(&mut self,s:impl Into<String>){self.notice=s.into();self.notice_t=3.4;}
@@ -39,12 +39,12 @@ impl Game{
   let pal=[Color::from_rgba(209,184,151,255),Color::from_rgba(176,195,204,255),Color::from_rgba(225,205,174,255),Color::from_rgba(157,178,178,255),Color::from_rgba(192,162,148,255),Color::from_rgba(126,153,168,255)];
   for x in 0..12{for z in 0..12{let h=if(4..=7).contains(&x)&&(4..=7).contains(&z){self.r(25.,68.)}else{self.r(7.,30.)};let c=pal[(self.rand()*pal.len()as f32)as usize];let bx=x as f32*BLOCK+35.+self.r(-7.,7.);let bz=z as f32*BLOCK+35.+self.r(-7.,7.);let bw=self.r(22.,35.);let bd=self.r(22.,35.);self.buildings.push(Building{x:bx,z:bz,w:bw,d:bd,h,color:c,label:String::new()});}}
   for(x,z,w,d,h,n)in[(150.,225.,36.,34.,15.,"VEYRA BANK"),(330.,525.,42.,38.,20.,"CENTRAL HOSPITAL"),(270.,285.,28.,28.,12.,"AMMUNATION"),(450.,285.,36.,30.,16.,"VEYRA MOTORS"),(210.,465.,30.,26.,9.,"24/7 MART"),(510.,348.,34.,30.,16.,"VICE NIGHTCLUB"),(390.,348.,30.,26.,10.,"VEYRA ROAST"),(120.,600.,40.,42.,12.,"PORT WAREHOUSE")]{let color=pal[(self.rand()*pal.len()as f32)as usize];self.buildings.push(Building{x,z,w,d,h,color,label:n.into()});}
-  for _ in 0..120{let x=self.r(14.,WORLD-14.);let z=self.r(14.,WORLD-14.);let s=self.r(0.7,1.5);self.trees.push(Tree{x,z,s});}
-  for i in 0..34{let axis=(self.rand()*2.)as u8;let lane=(self.rand()*11.).floor()*BLOCK+30.;let p=if axis==0{vec3(self.r(0.,WORLD),0.,lane)}else{vec3(lane,0.,self.r(0.,WORLD))};let v=self.r(5.,12.);let color=pal[(self.rand()*pal.len()as f32)as usize];let dir=if self.rand()>0.5{1.}else{-1.};let turn=self.r(4.,12.);self.cars.push(Car{p,a:if axis==0{1.57}else{0.},v,hp:100.,kind:match i%9{0=>CarKind::Taxi,1=>CarKind::Sports,2=>CarKind::Bus,_=>CarKind::Sedan},color,ai:true,axis,dir,turn,siren:false,wreck:false});}
+  for _ in 0..60{let x=self.r(14.,WORLD-14.);let z=self.r(14.,WORLD-14.);let s=self.r(0.7,1.5);self.trees.push(Tree{x,z,s});}
+  for i in 0..18{let axis=(self.rand()*2.)as u8;let lane=(self.rand()*11.).floor()*BLOCK+30.;let p=if axis==0{vec3(self.r(0.,WORLD),0.,lane)}else{vec3(lane,0.,self.r(0.,WORLD))};let v=self.r(5.,12.);let color=pal[(self.rand()*pal.len()as f32)as usize];let dir=if self.rand()>0.5{1.}else{-1.};let turn=self.r(4.,12.);self.cars.push(Car{p,a:if axis==0{1.57}else{0.},v,hp:100.,kind:match i%9{0=>CarKind::Taxi,1=>CarKind::Sports,2=>CarKind::Bus,_=>CarKind::Sedan},color,ai:true,axis,dir,turn,siren:false,wreck:false});}
   self.cars.push(Car{p:vec3(710.,0.,160.),a:1.57,v:0.,hp:100.,kind:CarKind::Plane,color:WHITE,ai:false,axis:0,dir:1.,turn:0.,siren:false,wreck:false});
   self.cars.push(Car{p:vec3(740.,0.,590.),a:0.2,v:0.,hp:100.,kind:CarKind::Heli,color:Color::from_rgba(56,67,77,255),ai:false,axis:0,dir:1.,turn:0.,siren:false,wreck:false});
   self.cars.push(Car{p:vec3(795.,0.,330.),a:-1.3,v:0.,hp:100.,kind:CarKind::Boat,color:Color::from_rgba(230,86,94,255),ai:false,axis:0,dir:1.,turn:0.,siren:false,wreck:false});
-  for i in 0..100{let k=if i%13==0{PedKind::Gang}else if i%19==0{PedKind::Police}else{PedKind::Civilian};let p=vec3(self.r(18.,WORLD-18.),0.,self.r(18.,WORLD-18.));let a=self.r(0.,6.28);let t=self.r(0.,20.);let attack=self.r(0.3,2.);self.peds.push(Ped{p,a,hp:100.,kind:k,alive:true,t,panic:0.,attack});}
+  for i in 0..45{let k=if i%13==0{PedKind::Gang}else if i%19==0{PedKind::Police}else{PedKind::Civilian};let p=vec3(self.r(18.,WORLD-18.),0.,self.r(18.,WORLD-18.));let a=self.r(0.,6.28);let t=self.r(0.,20.);let attack=self.r(0.3,2.);self.peds.push(Ped{p,a,hp:100.,kind:k,alive:true,t,panic:0.,attack});}
  }
  fn save(&self){let p=&self.p;let s=format!("{:0.2}|{:0.2}|{:0.3}|{:0.1}|{:0.1}|{}|{}|{:0.2}|{}|{}\n",p.p.x,p.p.z,p.a,p.hp,p.armor,p.cash,p.bank,self.hour,p.stars,p.ammo);let _=fs::write(SAVE,s);}
  fn load(&mut self){if let Ok(s)=fs::read_to_string(SAVE){let v:Vec<&str>=s.trim().split('|').collect();if v.len()>=10{if let(Ok(x),Ok(z),Ok(a),Ok(h),Ok(ar),Ok(c),Ok(b),Ok(hour),Ok(stars),Ok(ammo))=(v[0].parse::<f32>(),v[1].parse::<f32>(),v[2].parse::<f32>(),v[3].parse::<f32>(),v[4].parse::<f32>(),v[5].parse::<i32>(),v[6].parse::<i32>(),v[7].parse::<f32>(),v[8].parse::<u8>(),v[9].parse::<i32>()){self.p.p=vec3(x.clamp(0.,WORLD),0.,z.clamp(0.,WORLD));self.p.a=a;self.p.hp=h.clamp(1.,100.);self.p.armor=ar.clamp(0.,100.);self.p.cash=c.max(0);self.p.bank=b.max(0);self.hour=hour.rem_euclid(24.);self.p.stars=stars.min(5);self.p.ammo=ammo.max(0);}}}}
@@ -56,7 +56,7 @@ impl Game{
  fn update(&mut self,dt:f32){
   self.t+=dt;self.notice_t=(self.notice_t-dt).max(0.);self.fire=(self.fire-dt).max(0.);self.reload=(self.reload-dt).max(0.);self.p.invuln=(self.p.invuln-dt).max(0.);self.hour=(self.hour+dt*0.035).rem_euclid(24.);self.weather_t-=dt;
   if self.weather_t<=0.{self.weather=(self.rand()*4.)as u8;self.weather=self.weather.min(3);self.weather_t=self.r(140.,240.);self.say(format!("Weather: {}",["Clear","Rain","Storm","Overcast"][self.weather as usize]));}
-  self.traffic(dt);self.npcs(dt);self.police(dt);self.net.poll(self.p.p,self.p.a,dt);
+  self.traffic(dt);self.npcs(dt);self.police(dt);
   if self.screen!=Screen::Play{return;}
   if is_key_pressed(KeyCode::Escape){self.screen=Screen::Pause;self.cursor(false);self.save();return;}if is_key_pressed(KeyCode::P){self.screen=Screen::Phone;self.phone=0;self.cursor(false);return;}if is_key_pressed(KeyCode::M){self.screen=Screen::Map;self.cursor(false);return;}if is_key_pressed(KeyCode::F5){self.screen=Screen::Multi;self.cursor(false);return;}
   if is_key_pressed(KeyCode::Tab){self.cursor(!self.grab);}if is_key_pressed(KeyCode::V){self.p.mask=!self.p.mask;self.say(if self.p.mask{"Mask on."}else{"Mask off."});}if is_key_pressed(KeyCode::C){self.p.crouch=!self.p.crouch;}
@@ -83,25 +83,47 @@ impl Game{
  fn phone_click(&mut self,mx:f32,my:f32,x:f32,y:f32){if self.phone==0{let c=((mx-x-18.)/108.).floor()as i32;let r=((my-y-120.)/103.).floor()as i32;let i=r*3+c;if c<0||c>2||r<0||r>3{return;}match i{0=>self.service(false),1=>self.service(true),2|3|5|6|7|9=>self.phone=i,4=>self.screen=Screen::Map,8=>{self.radio=!self.radio;self.say(if self.radio{"Radio ON."}else{"Radio OFF."});},10=>self.screen=Screen::Multi,_=>{}}}else{match self.phone{2=>self.news+=1,5=>{if my<y+290.&&mx<x+178.&&self.p.cash>=100{self.p.cash-=100;self.p.bank+=100;}else if my<y+290.&&self.p.bank>=100{self.p.bank-=100;self.p.cash+=100;}},6=>{if my<y+290.&&self.p.cash>=180{self.p.cash-=180;self.p.ammo+=30;self.p.reserve+=60;}else if self.p.cash>=250{self.p.cash-=250;self.p.hp=100.;}},7=>{let k=if mx<x+178.{CarKind::Sports}else{CarKind::Sedan};self.cars.push(Car{p:self.p.p+vec3(5.,0.,6.),a:self.p.a,v:0.,hp:100.,kind:k,color:MAGENTA,ai:false,axis:0,dir:1.,turn:0.,siren:false,wreck:false});},9=>{if my<y+235.{self.draw_dist=if self.draw_dist>450.{180.}else{self.draw_dist+80.};}else if my<y+290.{self.invert=!self.invert;}else{self.fps=!self.fps;}},_=>{}}}}
 
  fn button(&self,x:f32,y:f32,w:f32,h:f32,label:&str){draw_rectangle(x,y,w,h,Color::from_rgba(40,67,94,245));draw_rectangle_lines(x,y,w,h,1.3,Color::from_rgba(111,192,220,255));let tw=measure_text(label,None,18,1.0).width;draw_text(label,x+(w-tw)*0.5,y+h*0.64,18.0,WHITE);}
- fn sprite_draw(&self,x:f32,y:f32,w:f32,h:f32,sx:f32,sy:f32,sw:f32,sh:f32){draw_texture_ex(&self.sprite,x,y,WHITE,DrawTextureParams{dest_size:Some(vec2(w,h)),source:Some(Rect::new(sx*2.0,sy*2.0,sw*2.0,sh*2.0)),..Default::default()});}
+ fn sprite_draw(&self,x:f32,y:f32,w:f32,h:f32,sx:f32,sy:f32,sw:f32,sh:f32){
+  let shade=((sx as i32/40+sy as i32/40).rem_euclid(4)) as usize;
+  let colors=[Color::from_rgba(71,132,174,255),Color::from_rgba(86,155,126,255),Color::from_rgba(174,112,103,255),Color::from_rgba(128,111,176,255)];
+  draw_rectangle(x,y,w,h,Color::from_rgba(19,31,48,255));
+  draw_rectangle(x+2.0,y+2.0,w-4.0,h-4.0,colors[shade]);
+  draw_circle(x+w*0.5,y+h*0.5,(w.min(h)*0.22).max(2.0),Color::from_rgba(235,242,246,220));
+  let _=(sw,sh);
+ });}
  fn world_draw(&self,night:f32){
   draw_cube(vec3(WORLD*0.5,-0.45,WORLD*0.5),vec3(WORLD+80.0,0.8,WORLD+80.0),None,if night>0.5{Color::from_rgba(24,33,43,255)}else{Color::from_rgba(87,114,85,255)});
-  let road=Color::from_rgba(49,55,60,255);for i in 0..13{let c=i as f32*BLOCK+30.0;draw_cube(vec3(c,0.015,WORLD*0.5),vec3(11.0,0.06,WORLD),None,road);draw_cube(vec3(WORLD*0.5,0.016,c),vec3(WORLD,0.06,11.0),None,road);}
-  draw_cube(vec3(805.0,-0.01,430.0),vec3(75.0,0.12,780.0),None,if night>0.5{Color::from_rgba(13,54,82,255)}else{Color::from_rgba(35,135,166,255)});
-  for i in 0..25{let z=i as f32*27.0+20.0;draw_line_3d(vec3(770.0,0.08,z),vec3(840.0,0.08,z+8.0),Color::new(0.45,0.85,0.92,0.4));}
+  let road=Color::from_rgba(49,55,60,255);
+  for i in 0..13{let c=i as f32*BLOCK+30.0;draw_cube(vec3(c,0.015,WORLD*0.5),vec3(11.0,0.06,WORLD),None,road);draw_cube(vec3(WORLD*0.5,0.016,c),vec3(WORLD,0.06,11.0),None,road);}
+  let water=if night>0.5{Color::from_rgba(13,54,82,255)}else{Color::from_rgba(35,135,166,255)};
+  draw_cube(vec3(805.0,-0.01,430.0),vec3(75.0,0.12,780.0),None,water);
   draw_cube(vec3(710.0,0.05,160.0),vec3(92.0,0.08,320.0),None,Color::from_rgba(49,53,58,255));
-  for b in &self.buildings{if vec2(b.x-self.p.p.x,b.z-self.p.p.z).length()>self.draw_dist+100.0{continue;}draw_cube(vec3(b.x,b.h*0.5,b.z),vec3(b.w,b.h,b.d),None,b.color);draw_cube(vec3(b.x,b.h+0.12,b.z),vec3(b.w+0.6,0.25,b.d+0.6),None,Color::from_rgba(70,79,88,255));for fl in 0..(b.h/3.2).min(13.0)as usize{for k in 0..3{let xx=b.x-b.w*0.32+k as f32*b.w*0.32;let yy=fl as f32*3.2+1.6;let c=if night>0.3&&(fl*7+k*3)%5==0{Color::from_rgba(255,215,133,255)}else{Color::from_rgba(66,117,143,255)};draw_cube(vec3(xx,yy,b.z-b.d*0.5-0.08),vec3(2.4,1.45,0.12),None,c);}}}
-  for t in &self.trees{if vec2(t.x-self.p.p.x,t.z-self.p.p.z).length()>self.draw_dist{continue;}draw_cube(vec3(t.x,t.s,t.z),vec3(0.8*t.s,2.0*t.s,0.8*t.s),None,Color::from_rgba(101,74,48,255));draw_sphere(vec3(t.x,3.0*t.s,t.z),2.1*t.s,None,Color::from_rgba(35,112,72,255));}
-  draw_sphere(vec3(250.0+self.hour.sin()*420.0,120.0+self.hour.cos()*55.0,120.0),13.0,None,Color::from_rgba(255,221,150,255));
+  // One building body and one simple facade strip each; avoid thousands of tiny window draw calls.
+  for b in &self.buildings{
+   if vec2(b.x-self.p.p.x,b.z-self.p.p.z).length()>self.draw_dist+65.0{continue;}
+   draw_cube(vec3(b.x,b.h*0.5,b.z),vec3(b.w,b.h,b.d),None,b.color);
+   draw_cube(vec3(b.x,b.h+0.10,b.z),vec3(b.w+0.4,0.20,b.d+0.4),None,Color::from_rgba(70,79,88,255));
+   draw_cube(vec3(b.x,b.h*0.48,b.z-b.d*0.5-0.06),vec3(b.w*0.72,(b.h*0.42).min(5.0),0.10),None,if night>0.3{Color::from_rgba(208,172,105,255)}else{Color::from_rgba(66,117,143,255)});
+  }
+  for t in &self.trees{
+   if vec2(t.x-self.p.p.x,t.z-self.p.p.z).length()>self.draw_dist{continue;}
+   draw_cube(vec3(t.x,t.s,t.z),vec3(0.65*t.s,2.0*t.s,0.65*t.s),None,Color::from_rgba(101,74,48,255));
+   draw_sphere(vec3(t.x,2.8*t.s,t.z),1.55*t.s,None,Color::from_rgba(35,112,72,255));
+  }
+  if night<0.75{draw_sphere(vec3(250.0+self.hour.sin()*420.0,120.0+self.hour.cos()*55.0,120.0),13.0,None,Color::from_rgba(255,221,150,255));}
  }
- fn entities(&self,night:f32){for(i,c)in self.cars.iter().enumerate(){if c.p.distance(self.p.p)<self.draw_dist+60.0{draw_car(c,self.p.car==Some(i),night);}}for p in &self.peds{if p.alive&&p.p.distance(self.p.p)<self.draw_dist{draw_person(p.p,p.a,p.kind,p.panic>0.0);}}if let Some((p,a))=self.net.remote{draw_person(p,a,PedKind::Civilian,false);}if self.weather==1||self.weather==2{for i in 0..45{let x=self.p.p.x+(self.t*55.0+i as f32*19.0).sin()*36.0;let z=self.p.p.z+(i as f32*11.0).sin()*34.0;draw_line_3d(vec3(x,20.0,z),vec3(x-1.2,15.0,z+1.0),Color::new(0.7,0.83,0.95,0.5));}}}
- fn marker(&self){if self.mission{let p=if self.stage==0{vec3(600.0,0.0,660.0)}else{vec3(420.0,0.0,420.0)};draw_cube(vec3(p.x,0.18,p.z),vec3(2.4,0.18,2.4),None,YELLOW);draw_line_3d(vec3(p.x,0.2,p.z),vec3(p.x,10.0,p.z),YELLOW);draw_sphere(vec3(p.x,11.0,p.z),1.2,None,YELLOW);}}
- fn hud(&self){
-  let w=screen_width();let h=screen_height();draw_rectangle(15.0,h-116.0,232.0,92.0,Color::new(0.02,0.04,0.08,0.64));self.sprite_draw(18.0,h-108.0,26.0,24.0,18.0,24.0,35.0,31.0);draw_text(&format!("HEALTH {:03.0}",self.p.hp),52.0,h-89.0,18.0,WHITE);draw_rectangle(52.0,h-82.0,175.0,8.0,Color::from_rgba(55,59,65,255));draw_rectangle(52.0,h-82.0,175.0*self.p.hp/100.0,8.0,RED);
-  self.sprite_draw(18.0,h-70.0,26.0,27.0,180.0,20.0,48.0,36.0);draw_text(&format!("ARMOR {:03.0}",self.p.armor),52.0,h-54.0,18.0,WHITE);draw_rectangle(52.0,h-47.0,175.0,7.0,Color::from_rgba(55,59,65,255));draw_rectangle(52.0,h-47.0,175.0*self.p.armor/100.0,7.0,SKYBLUE);draw_text(&format!("STAMINA {:03.0}",self.p.stamina),52.0,h-29.0,15.0,GREEN);
-  draw_rectangle(w-210.0,14.0,194.0,116.0,Color::new(0.02,0.04,0.08,0.62));draw_text(&format!("CASH {}",self.p.cash),w-194.0,42.0,24.0,GREEN);for i in 0..5{self.sprite_draw(w-194.0+i as f32*34.0,51.0,32.0,28.0,356.0+i as f32*49.0,15.0,45.0,43.0);if i>=self.p.stars as usize{draw_circle(w-178.0+i as f32*34.0,65.0,1.0,Color::from_rgba(70,80,92,255));}}
-  draw_text(&format!("{:02}:{:02} {}",self.hour as i32,(self.hour.fract()*60.0)as i32,["CLEAR","RAIN","STORM","CLOUD"][self.weather as usize]),w-194.0,100.0,15.0,WHITE);let weapon=["FISTS","PISTOL","SMG","SHOTGUN","RIFLE","SNIPER"][self.p.weapon.min(5)];draw_text(&format!("{weapon} {}/{}",self.p.ammo,self.p.reserve),w-235.0,h-28.0,22.0,WHITE);draw_text("WASD MOVE • ARROWS / MOUSE LOOK • E ENTER • P PHONE • M MAP • ESC MENU",w*0.5-315.0,h-12.0,14.0,Color::new(1.0,1.0,1.0,0.6));
-  if self.minimap{let x=91.0;let y=91.0;draw_circle(x,y,74.0,Color::new(0.01,0.03,0.05,0.75));draw_circle_lines(x,y,74.0,3.0,WHITE);for i in 0..6{let v=-56.0+i as f32*22.0;draw_line(x+v,y-65.0,x+v,y+65.0,1.0,Color::new(0.5,0.6,0.65,0.35));draw_line(x-65.0,y+v,x+65.0,y+v,1.0,Color::new(0.5,0.6,0.65,0.35));}let px=x+(self.p.p.x-WORLD*0.5)*0.12;let py=y+(self.p.p.z-WORLD*0.5)*0.12;draw_triangle(vec2(px,py-7.0),vec2(px-5.0,py+5.0),vec2(px+5.0,py+5.0),YELLOW);}if self.fps{draw_text(&format!("{} FPS",get_fps()),w-100.0,h-50.0,18.0,WHITE);}if self.p.stars>0{draw_text("POLICE SEARCH ACTIVE",w*0.5-115.0,32.0,18.0,RED);}if self.notice_t>0.0{let ww=(measure_text(&self.notice,None,20,1.0).width+36.0).min(w-30.0);draw_rectangle(w*0.5-ww*0.5,58.0,ww,34.0,Color::new(0.02,0.04,0.08,0.78));draw_text(&self.notice,w*0.5-ww*0.5+16.0,81.0,18.0,WHITE);}
+ fn entities(&self,night:f32){
+  for(i,c)in self.cars.iter().enumerate(){
+   if c.p.distance(self.p.p)<self.draw_dist+35.0{draw_car(c,self.p.car==Some(i),night);}
+  }
+  let mut shown=0;
+  for p in &self.peds{
+   if p.alive&&p.p.distance(self.p.p)<105.0&&shown<24{draw_person(p.p,p.a,p.kind,p.panic>0.0);shown+=1;}
+  }
+  if let Some((p,a))=self.net.remote{draw_person(p,a,PedKind::Civilian,false);}
+  if self.weather==1||self.weather==2{
+   for i in 0..18{let x=self.p.p.x+(self.t*28.0+i as f32*19.0).sin()*28.0;let z=self.p.p.z+(i as f32*11.0).sin()*25.0;draw_line_3d(vec3(x,18.0,z),vec3(x-1.0,14.0,z+1.0),Color::new(0.7,0.83,0.95,0.45));}
+  }
  }
  fn title(&mut self){draw_rectangle(0.0,0.0,screen_width(),screen_height(),Color::new(0.01,0.02,0.06,0.72));draw_text("VEYRA",screen_width()*0.5-190.0,screen_height()*0.31,84.0,Color::from_rgba(255,93,153,255));draw_text("VICE",screen_width()*0.5+40.0,screen_height()*0.31,84.0,Color::from_rgba(89,217,244,255));draw_text("MIAMI-INSPIRED OPEN WORLD",screen_width()*0.5-162.0,screen_height()*0.39,22.0,WHITE);draw_text("NATIVE RUST EDITION",screen_width()*0.5-118.0,screen_height()*0.43,18.0,SKYBLUE);self.button(screen_width()*0.5-125.0,screen_height()*0.53,250.0,54.0,"NEW GAME");self.button(screen_width()*0.5-125.0,screen_height()*0.61,250.0,48.0,"CONTINUE");if is_key_pressed(KeyCode::Enter){self.start(true);}if is_mouse_button_pressed(MouseButton::Left){let(mx,my)=mouse_position();let cx=screen_width()*0.5;let cy=screen_height();if hit(mx,my,cx-125.0,cy*0.53,250.0,54.0){self.start(false);}else if hit(mx,my,cx-125.0,cy*0.61,250.0,48.0){self.start(true);}}}
  fn pause(&mut self){draw_rectangle(0.0,0.0,screen_width(),screen_height(),Color::new(0.01,0.02,0.06,0.8));draw_text("PAUSED",screen_width()*0.5-105.0,screen_height()*0.25,52.0,WHITE);let x=screen_width()*0.5-130.0;let y=screen_height()*0.34;self.button(x,y,260.0,46.0,"RESUME");self.button(x,y+58.0,260.0,46.0,"SAVE GAME");self.button(x,y+116.0,260.0,46.0,"MULTIPLAYER");self.button(x,y+174.0,260.0,46.0,"RETURN TO TITLE");self.button(x,y+232.0,260.0,46.0,if self.minimap{"MINIMAP ON"}else{"MINIMAP OFF"});if is_mouse_button_pressed(MouseButton::Left){let(mx,my)=mouse_position();if hit(mx,my,x,y,260.0,46.0){self.screen=Screen::Play;self.cursor(true);}else if hit(mx,my,x,y+58.0,260.0,46.0){self.save();self.say("Game saved.");}else if hit(mx,my,x,y+116.0,260.0,46.0){self.screen=Screen::Multi;}else if hit(mx,my,x,y+174.0,260.0,46.0){self.save();self.screen=Screen::Title;}else if hit(mx,my,x,y+232.0,260.0,46.0){self.minimap=!self.minimap;}}if is_key_pressed(KeyCode::Enter)||is_key_pressed(KeyCode::Escape){self.screen=Screen::Play;self.cursor(true);}}
@@ -121,4 +143,4 @@ fn box_rot(c:Vec3,s:Vec3,a:f32,color:Color){let f=vec3(a.sin(),0.0,a.cos());let 
 fn draw_person(p:Vec3,a:f32,k:PedKind,run:bool){person(p,a,k,run);}
 fn draw_car(c:&Car,occupied:bool,night:f32){let size=match c.kind{CarKind::Bus=>vec3(2.8,2.5,8.0),CarKind::Boat=>vec3(2.8,1.0,5.8),CarKind::Plane=>vec3(3.0,1.1,7.5),CarKind::Heli=>vec3(2.7,1.4,4.8),_=>vec3(2.0,0.85,4.4)};let paint=if c.wreck{Color::from_rgba(48,45,43,255)}else{c.color};box_rot(c.p+vec3(0.0,0.58,0.0),size,c.a,paint);if !matches!(c.kind,CarKind::Boat|CarKind::Plane|CarKind::Heli){box_rot(c.p+vec3(0.0,1.32,0.0),vec3(size.x*0.78,0.72,size.z*0.48),c.a,Color::from_rgba(61,104,129,255));let f=vec3(c.a.sin(),0.0,c.a.cos());let r=vec3(f.z,0.0,-f.x);for side in [-1.0,1.0]{for front in [-1.0,1.0]{draw_sphere(c.p+f*front*1.35+r*side*0.95+vec3(0.0,0.42,0.0),0.38,None,Color::from_rgba(19,21,24,255));}}}if c.kind==CarKind::Plane{box_rot(c.p+vec3(0.0,0.55,0.0),vec3(11.5,0.16,1.25),c.a,WHITE);}if c.kind==CarKind::Heli{box_rot(c.p+vec3(0.0,2.0,0.0),vec3(10.0,0.08,0.16),c.a,BLACK);}if c.kind==CarKind::Boat{box_rot(c.p+vec3(0.0,1.1,0.0),vec3(1.8,0.8,2.1),c.a,WHITE);}if c.kind==CarKind::Police||c.kind==CarKind::Ambulance{box_rot(c.p+vec3(0.0,1.9,0.0),vec3(1.05,0.18,0.48),c.a,if(get_time()*6.0)as i32%2==0{RED}else{BLUE});}if night>0.3{draw_sphere(c.p+vec3(c.a.sin(),0.65,c.a.cos())*(size.z*0.55),0.15,None,YELLOW);}if occupied{draw_text("YOU",0.0,0.0,15.0,SKYBLUE);}}
 #[macroquad::main(conf)]
-async fn main(){let sprite=Texture2D::from_file_with_format(include_bytes!("../../download.jpg"),None);sprite.set_filter(FilterMode::Linear);let mut game=Game::new(sprite);loop{let dt=get_frame_time().clamp(0.0,0.05);if game.screen==Screen::Play{game.update(dt);}else if game.screen==Screen::Title{if is_key_pressed(KeyCode::Enter){game.start(true);}}else if game.screen==Screen::Pause&&(is_key_pressed(KeyCode::Escape)||is_key_pressed(KeyCode::Enter)){game.screen=Screen::Play;game.cursor(true);}game.net.poll(game.p.p,game.p.a,dt);game.render();next_frame().await;}}
+async fn main(){let mut game=Game::new();loop{let dt=get_frame_time().clamp(0.0,0.05);if game.screen==Screen::Play{game.update(dt);}else if game.screen==Screen::Title{if is_key_pressed(KeyCode::Enter){game.start(true);}}else if game.screen==Screen::Pause&&(is_key_pressed(KeyCode::Escape)||is_key_pressed(KeyCode::Enter)){game.screen=Screen::Play;game.cursor(true);}game.net.poll(game.p.p,game.p.a,dt);game.render();next_frame().await;}}

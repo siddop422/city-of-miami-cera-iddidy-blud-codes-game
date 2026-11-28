@@ -125,6 +125,44 @@ impl Game{
    for i in 0..18{let x=self.p.p.x+(self.t*28.0+i as f32*19.0).sin()*28.0;let z=self.p.p.z+(i as f32*11.0).sin()*25.0;draw_line_3d(vec3(x,18.0,z),vec3(x-1.0,14.0,z+1.0),Color::new(0.7,0.83,0.95,0.45));}
   }
  }
+ fn marker(&self){
+  if self.mission{
+   let p=if self.stage==0{vec3(600.0,0.0,660.0)}else{vec3(420.0,0.0,420.0)};
+   let pulse=0.8+(self.t*3.0).sin().abs()*0.2;
+   draw_cube(vec3(p.x,0.18,p.z),vec3(2.4*pulse,0.18,2.4*pulse),None,YELLOW);
+   draw_line_3d(vec3(p.x,0.2,p.z),vec3(p.x,10.0,p.z),YELLOW);
+   draw_sphere(vec3(p.x,11.0,p.z),1.2,None,YELLOW);
+  }
+ }
+ fn hud(&self){
+  let w=screen_width();let h=screen_height();
+  draw_rectangle(12.0,h-104.0,220.0,88.0,Color::new(0.02,0.04,0.08,0.78));
+  draw_text(&format!("HEALTH {:03.0}",self.p.hp),24.0,h-80.0,18.0,WHITE);
+  draw_rectangle(24.0,h-72.0,190.0,8.0,Color::from_rgba(55,59,65,255));
+  draw_rectangle(24.0,h-72.0,190.0*self.p.hp/100.0,8.0,RED);
+  draw_text(&format!("ARMOR {:03.0}",self.p.armor),24.0,h-46.0,16.0,WHITE);
+  draw_rectangle(24.0,h-38.0,190.0,7.0,Color::from_rgba(55,59,65,255));
+  draw_rectangle(24.0,h-38.0,190.0*self.p.armor/100.0,7.0,SKYBLUE);
+  draw_rectangle(w-190.0,14.0,176.0,94.0,Color::new(0.02,0.04,0.08,0.78));
+  draw_text(&format!("CASH {}",self.p.cash),w-174.0,42.0,24.0,GREEN);
+  let stars="★".repeat(self.p.stars as usize);
+  draw_text(&stars,w-174.0,65.0,18.0,GOLD);
+  draw_text(&format!("{:02}:{:02}",self.hour as i32,(self.hour.fract()*60.0) as i32),w-174.0,91.0,16.0,WHITE);
+  let weapons=["FISTS","PISTOL","SMG","SHOTGUN","RIFLE","SNIPER"];
+  draw_text(&format!("{}  {}/{}",weapons[self.p.weapon.min(5)],self.p.ammo,self.p.reserve),w-230.0,h-22.0,20.0,WHITE);
+  draw_text("WASD MOVE • ARROWS / MOUSE LOOK • E ENTER • P PHONE • M MAP • ESC MENU",w*0.5-300.0,h-7.0,12.0,Color::new(1.0,1.0,1.0,0.65));
+  if self.minimap{
+   let x=85.0;let y=82.0;
+   draw_circle(x,y,62.0,Color::new(0.01,0.03,0.05,0.78));
+   draw_circle_lines(x,y,62.0,2.0,WHITE);
+   for i in 0..5{let v=-40.0+i as f32*20.0;draw_line(x+v,y-45.0,x+v,y+45.0,1.0,Color::new(0.5,0.6,0.65,0.28));draw_line(x-45.0,y+v,x+45.0,y+v,1.0,Color::new(0.5,0.6,0.65,0.28));}
+   let px=x+(self.p.p.x-WORLD*0.5)*0.10;let py=y+(self.p.p.z-WORLD*0.5)*0.10;
+   draw_circle(px,py,4.5,YELLOW);
+  }
+  if self.fps{draw_text(&format!("{} FPS",get_fps()),w-92.0,h-47.0,16.0,WHITE);}
+  if self.p.stars>0{draw_text("POLICE SEARCH ACTIVE",w*0.5-105.0,24.0,16.0,RED);}
+  if self.notice_t>0.0{let ww=(measure_text(&self.notice,None,18,1.0).width+30.0).min(w-24.0);draw_rectangle(w*0.5-ww*0.5,52.0,ww,30.0,Color::new(0.02,0.04,0.08,0.82));draw_text(&self.notice,w*0.5-ww*0.5+12.0,73.0,16.0,WHITE);}
+ }
  fn title(&mut self){draw_rectangle(0.0,0.0,screen_width(),screen_height(),Color::new(0.01,0.02,0.06,0.72));draw_text("VEYRA",screen_width()*0.5-190.0,screen_height()*0.31,84.0,Color::from_rgba(255,93,153,255));draw_text("VICE",screen_width()*0.5+40.0,screen_height()*0.31,84.0,Color::from_rgba(89,217,244,255));draw_text("MIAMI-INSPIRED OPEN WORLD",screen_width()*0.5-162.0,screen_height()*0.39,22.0,WHITE);draw_text("NATIVE RUST EDITION",screen_width()*0.5-118.0,screen_height()*0.43,18.0,SKYBLUE);self.button(screen_width()*0.5-125.0,screen_height()*0.53,250.0,54.0,"NEW GAME");self.button(screen_width()*0.5-125.0,screen_height()*0.61,250.0,48.0,"CONTINUE");if is_key_pressed(KeyCode::Enter){self.start(true);}if is_mouse_button_pressed(MouseButton::Left){let(mx,my)=mouse_position();let cx=screen_width()*0.5;let cy=screen_height();if hit(mx,my,cx-125.0,cy*0.53,250.0,54.0){self.start(false);}else if hit(mx,my,cx-125.0,cy*0.61,250.0,48.0){self.start(true);}}}
  fn pause(&mut self){draw_rectangle(0.0,0.0,screen_width(),screen_height(),Color::new(0.01,0.02,0.06,0.8));draw_text("PAUSED",screen_width()*0.5-105.0,screen_height()*0.25,52.0,WHITE);let x=screen_width()*0.5-130.0;let y=screen_height()*0.34;self.button(x,y,260.0,46.0,"RESUME");self.button(x,y+58.0,260.0,46.0,"SAVE GAME");self.button(x,y+116.0,260.0,46.0,"MULTIPLAYER");self.button(x,y+174.0,260.0,46.0,"RETURN TO TITLE");self.button(x,y+232.0,260.0,46.0,if self.minimap{"MINIMAP ON"}else{"MINIMAP OFF"});if is_mouse_button_pressed(MouseButton::Left){let(mx,my)=mouse_position();if hit(mx,my,x,y,260.0,46.0){self.screen=Screen::Play;self.cursor(true);}else if hit(mx,my,x,y+58.0,260.0,46.0){self.save();self.say("Game saved.");}else if hit(mx,my,x,y+116.0,260.0,46.0){self.screen=Screen::Multi;}else if hit(mx,my,x,y+174.0,260.0,46.0){self.save();self.screen=Screen::Title;}else if hit(mx,my,x,y+232.0,260.0,46.0){self.minimap=!self.minimap;}}if is_key_pressed(KeyCode::Enter)||is_key_pressed(KeyCode::Escape){self.screen=Screen::Play;self.cursor(true);}}
  fn phone_draw(&mut self){

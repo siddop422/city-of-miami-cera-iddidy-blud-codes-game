@@ -1,0 +1,67 @@
+name: Build native Rust Windows release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Compile native Rust game
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust-port -> target
+      - name: Compile Windows executable
+        run: cargo build --manifest-path rust-port/Cargo.toml --release --target x86_64-pc-windows-msvc
+      - name: Stage portable executable
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release | Out-Null
+          Copy-Item target/x86_64-pc-windows-msvc/release/veyra-vice-rust.exe release/Veyra-Vice-Rust.exe
+          Compress-Archive -Path release/Veyra-Vice-Rust.exe -DestinationPath release/Veyra-Vice-Rust-Portable.zip -Force
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Veyra-Vice-Rust-Windows
+          path: release/*
+          if-no-files-found: error
+          retention-days: 30
+      - name: Update Rust release tag
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const ref = "tags/rust-latest";
+            try {
+              await github.rest.git.getRef({ owner, repo, ref });
+              await github.rest.git.updateRef({ owner, repo, ref, sha: context.sha, force: true });
+            } catch (error) {
+              if (error.status !== 404) throw error;
+              await github.rest.git.createRef({ owner, repo, ref: "refs/tags/rust-latest", sha: context.sha });
+            }
+      - name: Publish Rust release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: rust-latest
+          name: Veyra Vice — Native Rust Edition
+          body: |
+            Independent native Windows game built in Rust.
+            The executable does not embed the browser game or Electron.
+          files: release/*
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          make_latest: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

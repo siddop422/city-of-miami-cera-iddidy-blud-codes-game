@@ -165,5 +165,5 @@ async fn main(){
   let location=info.location().map(|l|format!("{}:{}:{}",l.file(),l.line(),l.column())).unwrap_or_else(||"unknown".to_owned());
   let message=if let Some(s)=info.payload().downcast_ref::<&str>(){(*s).to_owned()}else if let Some(s)=info.payload().downcast_ref::<String>(){s.clone()}else{"unknown panic payload".to_owned()};
   let _=fs::write("veyra_crash.log",format!("Veyra Vice native Rust crash\\nLocation: {location}\\nMessage: {message}\\n"));
- });
+ }));
  let mut game=Game::new();loop{let dt=get_frame_time().clamp(0.0,0.05);if game.screen==Screen::Play{game.update(dt);}else if game.screen==Screen::Title{if is_key_pressed(KeyCode::Enter){game.start(true);}}else if game.screen==Screen::Pause&&(is_key_pressed(KeyCode::Escape)||is_key_pressed(KeyCode::Enter)){game.screen=Screen::Play;game.cursor(true);}game.net.poll(game.p.p,game.p.a,dt);game.render();next_frame().await;}}
